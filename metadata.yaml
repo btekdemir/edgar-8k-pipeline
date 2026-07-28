@@ -1,0 +1,44 @@
+# Fill in all fields before opening a PR.
+
+data_source:
+  name: "SEC EDGAR filings (8-K, 10-K, 10-Q)"
+  provider: "sec.gov (U.S. Securities and Exchange Commission, EDGAR)"
+  description: >
+    Current reports (8-K, incl. EX-99.x earnings-release exhibits), annual
+    reports (10-K) and quarterly reports (10-Q) for a configurable list of US
+    tickers, plus their plain-text extraction. Part of the FinMultiHop
+    data-collection effort (US filings side) alongside earnings-call
+    transcripts and other report sources.
+
+api:
+  endpoint: >
+    https://www.sec.gov/files/company_tickers.json (ticker -> CIK map);
+    https://data.sec.gov/submissions/CIK##########.json (per-company filing
+    list); https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/index.json
+    (filing index / exhibits); https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{document}
+    (individual documents)
+  auth_method: "none -- SEC only requires a descriptive User-Agent header with a real contact email (sent publicly, not a secret)"
+  rate_limit: "~10 requests/second (SEC fair-access policy); pipeline sleeps request_pause_seconds (default 0.15s) between requests"
+  docs_url: "https://www.sec.gov/os/webmaster-faq#developers"
+
+output:
+  schema: >
+    Per-filing record: ticker, cik, form, filing_date, items, is_earnings,
+    accession, filing_index_url, primary_url/primary_path, exhibits
+    [{type, url, path}] (8-K only), report_date/fiscal_year (10-K/10-Q only).
+    After filings_to_text.py: + clean_path, char_count. See README.md for the
+    full field table.
+  format: "json (nested manifest.json) and csv (flattened manifest.csv); raw filings as .htm; extracted text as .txt"
+  update_frequency: "on new filing -- pipeline is resume-safe (skips already-downloaded files, rewrites the manifest each run), so periodic re-runs (e.g. daily) pick up newly filed 8-Ks/10-Ks/10-Qs without re-collecting history"
+
+storage_policy:
+  raw_data_location: "TODO -- not yet uploaded to external storage; currently local only under data/{8k,10k,10q}/raw/. Needs an OneDrive link before PR."
+  intermediate_data_location: "TODO -- local only under data/{8k,10k,10q}/intermediate/ (plain-text extractions from filings_to_text.py). Needs an OneDrive link before PR."
+  final_dataset_location: "TODO -- local only under data/{8k,10k,10q}/final/ (manifest.json, manifest.csv, manifest_text.csv). Needs an OneDrive link before PR."
+  access_instructions: "TODO -- fill in once uploaded (who to contact for access, permissions required)."
+
+notes: >
+  NOTE: this repo's data/ directory is currently committed to git history
+  (~2.3GB) on the student's own repo -- this must be removed/migrated to
+  external storage before submitting to the finstream-integration repo, per
+  the "do not commit data files" policy.

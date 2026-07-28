@@ -1,0 +1,15 @@
+# Personal config (copy from config.example.yaml)
+config.yaml
+
+# Collected data -- per storage_policy in metadata.yaml, this belongs in
+# external storage (OneDrive), not in the repo
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Archived dataset exports
+*.jsonl
+files*.zip

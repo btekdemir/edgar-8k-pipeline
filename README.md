@@ -95,12 +95,23 @@ cd edgar-8k-pipeline
 python -m venv .venv && source .venv/bin/activate   # optional
 pip install -r requirements.txt
 
-# 1. Edit config.yaml and set sec.contact_email to your real email.
+# 1. Copy the config template and set sec.contact_email to your real email.
+cp config.example.yaml config.yaml
+
 # 2. Run:
 python edgar_8k.py --config config.yaml
+python edgar_10k.py --config config.yaml
+python edgar_10q.py --config config.yaml
+python filings_to_text.py --manifest data/8k/final/manifest.csv
 ```
 
-Output appears under `./data/8k/` (configurable via `storage.base_dir`).
+`config.yaml` is gitignored (it can hold personal values like your contact
+email); edit `config.example.yaml` if you want to change a default that
+should ship with the repo.
+
+Output appears under `./data/8k/`, `./data/10k/`, `./data/10q/` (configurable
+via `storage.base_dir`, `storage.base_dir_10k`, `storage.base_dir_10q`). See
+`metadata.yaml` for the full data-source / output / storage documentation.
 
 ### Running inside a notebook / Colab
 
@@ -134,12 +145,41 @@ file.
 Progress and failures are logged to the console and to
 `<base_dir>/collection.log`.
 
-## Notes / known limitations
+## Resumption capability
+
+The pipeline resumes gracefully after an interruption without a separate
+checkpoint file, via **idempotent writes**:
+
+- `download()` (in each `edgar_*.py`) checks whether the destination file
+  already exists and is non-empty before hitting the network, and skips it if
+  so. Re-running the script after a crash, a `Ctrl-C`, or simply the next day
+  therefore only fetches documents that are not already on disk.
+- The manifest (`final/manifest.json` / `.csv`) is rewritten **after each
+  ticker** (not just at the end), so progress is never lost mid-run, and a
+  full re-run always reflects the current true state of everything collected
+  so far -- there is nothing to "merge" or reconcile.
+- Because there is no `since` bookkeeping between runs (the filter is always
+  applied fresh against the SEC API), the same command can be re-run on a
+  schedule (e.g. daily) to pick up newly filed 8-Ks/10-Ks/10-Qs and it will
+  behave identically to a first run, just faster (most files already skip).
+
+## Limitations
 
 - The 8-K **body** is often a short cover page; the substantive content
   (earnings releases, deal announcements) lives in the `EX-99.x` exhibits,
   which is why `fetch_exhibits` is on by default.
-- Downloaded files are **raw HTML**. Text extraction / cleaning is the next
-  stage and will write to `intermediate/`.
-- Dependencies are intentionally minimal (`requests`, `PyYAML`). Verify these
-  versions are compatible with the FinStreamAI environment before integration.
+- Downloaded files are **raw HTML**; `filings_to_text.py` performs the text
+  extraction / cleaning stage, writing to `intermediate/` and
+  `final/manifest_text.csv`.
+- Every re-run re-fetches each ticker's **full filing history** from SEC
+  (paginated `submissions` JSON) before filtering by `since` and skipping
+  existing downloads -- this is correct and safe, but means request volume
+  grows slowly over time as filing history accumulates, not just with new
+  filings.
+- Dependencies are intentionally minimal (`requests`, `PyYAML`,
+  `beautifulsoup4`). Verify these versions are compatible with the
+  FinStreamAI environment (Python 3.8 / Airflow 2.8.1 / PySpark 3.5.1) before
+  integration.
+- `data/` is not yet migrated to external storage (see `metadata.yaml` ->
+  `storage_policy`); this must happen before submitting to the
+  finstream-integration repo.

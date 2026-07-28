@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# Configuration for the SEC EDGAR filing collection pipeline (8-K / 10-K / 10-Q).
+# Copy this file to config.yaml and fill in your own contact email:
+#   cp config.example.yaml config.yaml
+# Edit config.yaml (not the code) to change parameters. No secrets belong here
+# -- the SEC contact email is sent publicly in every request and is not a
+# credential -- but config.yaml itself is still gitignored to keep personal
+# values (email, custom ticker lists, local paths) out of version control.
+# ---------------------------------------------------------------------------
+
+sec:
+  # Required by SEC in the User-Agent header of every request (fair-access
+  # policy). This is sent publicly and is NOT a secret credential.
+  contact_email: "REPLACE_WITH_YOUR_EMAIL@ed.ac.uk"
+  # Pause between requests. SEC allows ~10 req/s; 0.15s stays well under that.
+  request_pause_seconds: 0.15
+
+collection:
+  # ~10 US companies, grouped by sector so multi-hop competitor / cross-sector
+  # questions are possible.
+  tickers:
+    # Big Tech / Cloud
+    - AAPL
+    - MSFT
+    - GOOGL
+    - AMZN
+    # Semiconductors
+    - NVDA
+    - AMD
+    # Banks
+    - JPM
+    - BAC
+    # Home-improvement retail
+    - HD
+    - LOW
+  since: "2010-01-01"     # keep filings on/after this date (multiple years)
+  earnings_only: false    # true -> keep only Item 2.02 (earnings) 8-Ks
+  fetch_exhibits: true    # also download EX-99.x exhibits (the real content)
+  download_docs: true     # false -> build the manifest only, no downloads
+
+storage:
+  # raw/ , intermediate/ and final/ are created under each of these.
+  base_dir: "./data/8k"
+  base_dir_10k: "./data/10k"
+  base_dir_10q: "./data/10q"
